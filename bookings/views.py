@@ -2,9 +2,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.views.decorators.http import require_POST
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 
+from courts.models import Court
 from .models import Booking
 from .forms import BookingForm
 
@@ -40,8 +43,11 @@ def booking_create(request):
             booking.status = Booking.Status.PENDING
 
             try:
-                booking.full_clean()
-                booking.save()
+                with transaction.atomic():
+                    # Lock the court so two requests cannot take one slot
+                    Court.objects.select_for_update().get(pk=booking.court_id)
+                    booking.full_clean()
+                    booking.save()
                 messages.success(
                     request,
                     'Your court booking was submitted successfully!'
@@ -97,8 +103,10 @@ def booking_update(request, pk):
             updated_booking = form.save(commit=False)
 
             try:
-                updated_booking.full_clean()
-                updated_booking.save()
+                with transaction.atomic():
+                    Court.objects.select_for_update().get(pk=updated_booking.court_id)
+                    updated_booking.full_clean()
+                    updated_booking.save()
                 messages.success(request, 'Booking updated successfully!')
                 return redirect('bookings:booking_list')
 
@@ -120,17 +128,17 @@ def booking_update(request, pk):
 
 
 @login_required
+@require_POST
 def booking_cancel(request, pk):
     booking = get_object_or_404(Booking, pk=pk)
-
-    if request.method != 'POST':
-        return redirect('bookings:booking_list')
 
     if request.user.role != 'admin' and booking.user != request.user:
         messages.error(request, 'You cannot cancel this booking.')
         return redirect('bookings:booking_list')
 
-    if booking.status == Booking.Status.CANCELLED:
+    if booking.booking_date < timezone.localdate():
+        messages.error(request, 'Past bookings cannot be cancelled.')
+    elif booking.status == Booking.Status.CANCELLED:
         messages.warning(request, 'This booking is already cancelled.')
     else:
         booking.status = Booking.Status.CANCELLED

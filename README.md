@@ -76,3 +76,15 @@ Courtify is a court-booking web application developed using Django and PostgreSQ
 ## Author
 Mary Claire Lauron  
 Section G06
+
+
+## Running the tests
+
+```
+pip install -r requirements.txt
+python manage.py test
+```
+
+Tests use a local SQLite database. A `.env` file is still required (SECRET_KEY and DB_* values).
+
+Set `DEBUG` and `ALLOWED_HOSTS` in `.env`. To preview error pages with `DEBUG=False`, run `python manage.py runserver --insecure` so static files still load.
