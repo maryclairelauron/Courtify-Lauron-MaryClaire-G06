@@ -50,6 +50,16 @@ class Booking(models.Model):
 
     class Meta:
         ordering = ['-booking_date', '-start_time']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F('start_time')),
+                name='booking_end_after_start',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(total_price__gte=0),
+                name='booking_price_not_negative',
+            ),
+        ]
 
     def clean(self):
         super().clean()
