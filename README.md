@@ -88,3 +88,37 @@ python manage.py test
 Tests use a local SQLite database. A `.env` file is still required (SECRET_KEY and DB_* values).
 
 Set `DEBUG` and `ALLOWED_HOSTS` in `.env`. To preview error pages with `DEBUG=False`, run `python manage.py runserver --insecure` so static files still load.
+
+## Deployment
+
+**Live site:** https://courtify-maryclairelauron.onrender.com
+
+> Hosted on Render's free tier. The first load after a period of inactivity can take about 50 seconds while the service wakes up.
+
+**Repository:** https://github.com/maryclairelauron/Courtify-Lauron-MaryClaire-G06
+
+### Test accounts (test passwords only)
+
+| Role     | Username            | Password            |
+|----------|---------------------|---------------------|
+| Admin    | `<admin username>`  | `<admin password>`  |
+| Customer | `<customer username>` | `<customer password>` |
+
+### Tech stack (deployment)
+- Django, served by gunicorn
+- Static files served by WhiteNoise
+- Supabase PostgreSQL (hosted database)
+- Render (free web service), deployed from the `main` branch over HTTPS
+
+### Deployment steps
+1. Created a Supabase PostgreSQL project and copied the Session pooler connection details (Render's free tier is IPv4 only).
+2. Added production settings on `deploy/production-settings`: WhiteNoise, gunicorn, `STATIC_ROOT`, `CSRF_TRUSTED_ORIGINS`, secure cookies, and `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` and database credentials read from environment variables.
+3. Updated `requirements.txt` and merged `deploy/production-settings` into `develop`, then `develop` into `main` through pull requests.
+4. Created a Render Web Service (Python 3) connected to the GitHub repository, branch `main`, on the free instance type.
+5. Build command:
+   `pip install -r requirements.txt && python manage.py collectstatic --no-input && python manage.py migrate`
+6. Start command:
+   `gunicorn courtify.wsgi:application`
+7. Set these environment variables on Render: `PYTHON_VERSION`, `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`.
+8. After the first deploy, set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` to the Render domain and let the service redeploy.
+9. Verified in a private window: HTTPS, styled pages, the custom 404 page, login for each role, and the booking feature.
